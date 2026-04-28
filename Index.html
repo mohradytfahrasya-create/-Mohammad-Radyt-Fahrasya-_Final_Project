@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Monitoring Kejadian Bencana | DIY</title>
+
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="app.js" defer></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        input[type="checkbox"] {
+            appearance: none;
+            width: 34px;
+            height: 18px;
+            background: #cbd5e1;
+            border-radius: 20px;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+
+        input[type="checkbox"]::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: white;
+            transition: transform 0.2s;
+        }
+
+        input[type="checkbox"]:checked {
+            background: #3b82f6;
+        }
+
+        input[type="checkbox"]:checked::after {
+            transform: translateX(16px);
+        }
+
+        input[type="range"] {
+            accent-color: #3b82f6;
+        }
+
+        input[type="color"] {
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-100 text-slate-800 font-[Inter]">
+
+    <!-- HEADER -->
+    <header class="fixed top-0 left-0 right-0 h-14 bg-white border-b border-slate-200 flex items-center justify-between px-5 z-50 
+    shadow-[0_4px_16px_rgba(0,0,0,0.3)]">
+        <div class="flex items-center gap-3">
+            <img src="Logo.png" class="h-10">
+            <h1 class="font-semibold text-sm text-slate-800 tracking-wide">
+                Siaga Bencana DIY - GeoDisaster
+            </h1>
+        </div>
+
+        <div class="flex gap-2">
+
+            <!-- Filter Bulan -->
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 border-l-4 border-l-blue-500 
+                px-3 py-1.5 rounded-lg text-sm transition-colors">
+                <span class="text-slate-400 text-xs font-medium">Kabupaten</span>
+                <select onchange="filterKabupaten(this.value)"
+                    class="bg-transparent outline-none text-slate-700 text-sm cursor-pointer">
+                    <option value="all">Semua Kabupaten</option>
+                    <option value="Gunungkidul">Gunung Kidul</option>
+                    <option value="Bantul">Bantul</option>
+                    <option value="Sleman">Sleman</option>
+                    <option value="Kulon Progo">Kulon Progo</option>
+                    <option value="Kota Yogyakarta">Kota Yogyakarta</option>
+                </select>
+            </div>
+
+            <!-- Filter Basemap -->
+            <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 border-l-4 border-l-blue-500 
+                px-3 py-1.5 rounded-lg text-sm transition-colors">
+                <span class="text-slate-400 text-xs font-medium">Basemap</span>
+                <select onchange="gantiBasemap(this.value)" class="bg-transparent outline-none text-slate-700 text-sm cursor-pointer">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- SIDEBAR -->
+    <aside class="fixed left-3 top-[68px]
+    bg-white border border-slate-200 rounded-xl p-3.5 z-40
+    shadow-[0_4px_16px_rgba(0,0,0,0.3)]" style="width:272px;">
+
+        <!-- HEADER CARD -->
+        <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 border-l-4 border-l-blue-500
+        rounded-xl px-3.5 py-3 mb-2">
+            <span class="material-symbols-outlined text-blue-500" style="font-size:20px;">database</span>
+            <div class="flex flex-col leading-tight">
+                <p class="font-bold text-sm text-slate-800">Data Bencana</p>
+                <p class="text-xs text-slate-400">Daerah Istimewa Yogyakarta</p>
+            </div>
+        </div>
+
+        <!-- DIVIDER -->
+        <div class="mb-2 border-t border-slate-200"></div>
+
+        <!-- LAYER TAMPILAN -->
+        <div id="btnLayer" tabindex="0" class="flex items-center justify-between cursor-pointer px-2.5 py-2 mb-2
+        rounded-lg border border-transparent
+        hover:bg-slate-50 hover:border-slate-200
+        focus:border-blue-400 focus:ring-1 focus:ring-blue-100
+        outline-none transition-colors">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-blue-500" style="font-size:18px;">layers</span>
+                <h3 class="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Tampilan</h3>
+            </div>
+            <span id="arrowLayer" class="material-symbols-outlined text-slate-400 transition-transform duration-300"
+                style="font-size:18px;">chevron_right</span>
+        </div>
+
+        <!-- PANEL FLYOUT TAMPILAN -->
+        <div id="panelLayer" class="absolute top-0 w-[272px]
+        bg-white border border-slate-200 rounded-xl p-3.5
+        opacity-0 translate-x-5 pointer-events-none
+        transition-all duration-300 shadow-[0_4px_16px_rgba(0,0,0,0.12)]" style="left: calc(100% + 12px);">
+            <div class="space-y-2.5 text-sm text-slate-600">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <p class="text-xs font-bold uppercase tracking-widest text-blue-500 mb-3">Titik Kejadian</p>
+                    <label class="flex justify-between items-center text-xs">Aktif<input onclick="toggleLayerTitik()"
+                            type="checkbox" checked></label>
+                    <label class="flex justify-between items-center mt-2 text-xs">Warna<input type="color"
+                            oninput="setPaintKejadian(this.value)" value="#ef4444"
+                            class="w-8 h-5 rounded border border-slate-200 p-0.5"></label>
+                    <input type="range" min="0" max="1" step="0.1" value="1" class="w-full mt-2.5"
+                        oninput="setPaintOpacityKejadian(parseFloat(this.value))">
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <p class="text-xs font-bold uppercase tracking-widest text-blue-500 mb-3">Visualisasi</p>
+                    <label class="flex justify-between items-center text-xs">Heatmap<input
+                            onclick="toggleLayerHeatmap()" type="checkbox"></label>
+                    <label class="flex justify-between items-center mt-2 text-xs">Cluster<input 
+                        onclick="toggleLayerCluster()" type="checkbox"></label>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                    <p class="text-xs font-bold uppercase tracking-widest text-blue-500 mb-3">Batas Administrasi</p>
+                    <label class="flex justify-between items-center text-xs">Aktif<input onclick="toggleLayerAdmin()"
+                            type="checkbox" checked></label>
+                    <label class="flex justify-between items-center mt-2 text-xs">Warna<input type="color"
+                            oninput="setPaintAdmin(this.value)" value="#3b82f6"
+                            class="w-8 h-5 rounded border border-slate-200 p-0.5"></label>
+                    <input type="range" min="0" max="1" step="0.1" value="0.3" class="w-full mt-2.5"
+                        oninput="setPaintOpacityAdmin(parseFloat(this.value))">
+                </div>
+            </div>
+        </div>
+
+        <!-- DIVIDER -->
+        <div class="mb-2 border-t border-slate-200"></div>
+
+        <!-- FILTER SECTION -->
+        <div class="flex items-center px-2.5 py-2 gap-2 mb-2">
+            <span class="material-symbols-outlined text-blue-500" style="font-size:18px;">filter_alt</span>
+            <h3 class="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Filter</h3>
+        </div>
+
+        <div class="space-y-2 mb-2">
+            <div class="space-y-1">
+                <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-400 px-1">
+                    Pilih Kejadian
+                </label>
+                <select onchange="filterBencana(this.value)" class="w-full bg-slate-50 border border-slate-200 rounded-lg
+                text-slate-700 text-xs py-1.5 px-3 outline-none cursor-pointer
+                focus:border-blue-400 focus:ring-1 focus:ring-blue-100 transition-colors">
+                    <option value="all">Semua Kejadian</option>
+                    <option value="Banjir">Banjir</option>
+                    <option value="Tanah Longsor">Tanah Longsor</option>
+                    <option value="Cuaca Ekstrem">Cuaca Ekstrem</option>
+                    <option value="Kebakaran">Kebakaran</option>
+                </select>
+            </div>
+
+            <div class="space-y-1">
+                <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-400 px-1">
+                    Pilih Bulan
+                </label>
+                <select onchange="filterBulan(this.value)" class="w-full bg-slate-50 border border-slate-200 rounded-lg
+                text-slate-700 text-xs py-1.5 px-3 outline-none cursor-pointer
+                focus:border-blue-400 focus:ring-1 focus:ring-blue-100 transition-colors">
+                    <option value="all">Semua Bulan</option>
+                    <option value="Januari">Januari</option>
+                    <option value="Februari">Februari</option>
+                    <option value="Maret">Maret</option>
+                    <option value="April">April</option>
+                    <option value="Mei">Mei</option>
+                    <option value="Juni">Juni</option>
+                    <option value="Juli">Juli</option>
+                    <option value="Agustus">Agustus</option>
+                    <option value="September">September</option>
+                    <option value="Oktober">Oktober</option>
+                    <option value="November">November</option>
+                    <option value="Desember">Desember</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- DIVIDER -->
+        <div class="mb-2 border-t border-slate-200"></div>
+
+        <!-- ── ANALYTICS ── -->
+        <div id="btnAnalitik" tabindex="0" class="flex items-center justify-between cursor-pointer px-2.5 py-2
+        rounded-lg border border-transparent
+        hover:bg-slate-50 hover:border-slate-200
+        focus:border-blue-400 focus:ring-1 focus:ring-blue-100
+        outline-none transition-colors">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-blue-500" style="font-size:18px;">bar_chart</span>
+                <h3 class="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Analitik</h3>
+            </div>
+            <span id="arrowAnalitik" class="material-symbols-outlined text-slate-400 transition-transform duration-300"
+                style="font-size:18px;">
+                chevron_right
+            </span>
+        </div>
+        
+        <!-- Panel Analytics -->
+        <div id="panelAnalytics" class="absolute top-0 w-[272px]
+        bg-white border border-slate-200 rounded-xl p-3.5
+        opacity-0 translate-x-5 pointer-events-none
+        transition-all duration-300 shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
+        style="left: calc(100% + 12px);">
+            <!-- judul + tombol reset -->
+            <div id="analyticsHeader">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-3">Statistik Kejadian</p>
+            </div>
+            <div id="analyticsContent" class="space-y-3 text-sm text-slate-600">
+                <p class="text-xs text-slate-400 text-center py-4">Memuat data...</p>
+            </div>
+            <canvas id="chartKejadian" class="mt-3" style="display:none;"></canvas>
+            <!-- Hint klik peta -->
+            <div style="margin-top:12px;padding:8px 10px;background:#f8fafc;border:1px dashed #cbd5e1;
+                border-radius:8px;display:flex;align-items:center;gap:6px;">
+                <span style="font-size:16px;">🗺️</span>
+                <p style="font-size:10px;color:#94a3b8;margin:0;line-height:1.4;">
+                    Klik wilayah di peta untuk melihat statistik per kabupaten
+                </p>
+            </div>
+        </div>
+
+    </aside>
+
+    <!-- MAP -->
+    <div id="map" class="absolute inset-0"></div>
+
+    <!-- LEGEND -->
+    <div class="absolute bottom-8 right-8
+        bg-white border border-slate-200 rounded-xl
+        px-4 py-3.5 z-10
+        shadow-[0_4px_16px_rgba(0,0,0,0.2)]">
+
+        <h3 class="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-2.5">Legenda</h3>
+
+        <div class="space-y-2 text-sm text-slate-600">
+            <!-- Batas Administrasi -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-5 h-3 rounded-sm bg-blue-500/30 border border-blue-500 flex-shrink-0"></div>
+                Batas Kabupaten
+            </div>
+            <!-- Titik Kejadian -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-2.5 h-2.5 bg-red-500 rounded-full flex-shrink-0 ring-1 ring-white ring-offset-1"></div>
+                Titik Kejadian
+            </div>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-100">
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest mb-1.5">Jenis Bencana</p>
+            <div class="space-y-1.5 text-xs text-slate-500">
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>Banjir</div>
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-amber-500 flex-shrink-0"></div>Longsor</div>
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-purple-500 flex-shrink-0"></div>Cuaca Ekstrem</div>
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></div>Kebakaran</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ZOOM -->
+    <div class="absolute bottom-8 right-[220px] flex flex-col gap-1 z-10">
+        <button id="btnZoomIn" class="bg-white hover:bg-slate-50 border border-slate-200
+            transition-colors w-9 h-9 rounded-lg text-slate-600 font-medium text-lg
+            shadow-[0_2px_6px_rgba(0,0,0,0.2)] flex items-center justify-center">+</button>
+        <button id="btnZoomOut" class="bg-white hover:bg-slate-50 border border-slate-200
+            transition-colors w-9 h-9 rounded-lg text-slate-600 font-medium text-lg
+            shadow-[0_2px_6px_rgba(0,0,0,0.2)] flex items-center justify-center">−</button>
+    </div>
+
+</body>
+
+</html>
