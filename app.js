@@ -1,13 +1,13 @@
 // ── VARIABEL GLOBAL ANALITIK ──
 let chartInstance = null;
-let selectedKab   = null;
+let selectedKab = null;
 let panelAnalitikTerbuka = false;  // global agar bisa diakses di registerEventListeners   // kabupaten yang sedang aktif di analitik
 
 const WARNA_BENCANA = {
-    'Banjir':        '#3b82f6',
+    'Banjir': '#3b82f6',
     'Tanah Longsor': '#f97316',
     'Cuaca Ekstrem': '#8b5cf6',
-    'Kebakaran':     '#ef4444',
+    'Kebakaran': '#ef4444',
 };
 
 // Dipanggil saat klik polygon
@@ -64,6 +64,7 @@ const map = new maplibregl.Map({
 
 const url_KabDIY = 'https://geoserver.mapid.io/layers_new/get_layer?api_key=dbe8a0967e5c4cad91d03206ae7eac81&layer_id=69eaec1cd35f269374ce72a3&project_id=69eaebf21adb68b4b7552b0a';
 const url_Titik = 'https://geoserver.mapid.io/layers_new/get_layer?api_key=dbe8a0967e5c4cad91d03206ae7eac81&layer_id=69eaec241adb68b4b7552cb0&project_id=69eaebf21adb68b4b7552b0a&limit=1000';
+const url_Kecamatan = 'https://geoserver.mapid.io/layers_new/get_layer?api_key=dbe8a0967e5c4cad91d03206ae7eac81&layer_id=69f18e61503d08d4a7db2e1a&project_id=69eaebf21adb68b4b7552b0a'
 
 const DEFAULT_VIEW = { center: [110.3695, -7.7956], zoom: 9 };
 
@@ -77,12 +78,16 @@ const popup = new maplibregl.Popup({
 // ── DATA CACHE (agar tidak re-fetch saat ganti basemap) ──
 let _KabDIYData = null;
 let _TitikKejadianData = null;
+let _KecamatanData = null;
 
 map.on('load', async () => {
 
     // FETCH DATA — simpan ke cache agar bisa dipakai ulang saat ganti basemap
-    _KabDIYData = await (await fetch(url_KabDIY)).json();
-    _TitikKejadianData = await (await fetch(url_Titik)).json();
+    [_KabDIYData, _TitikKejadianData, _KecamatanData] = await Promise.all([
+        fetch(url_KabDIY).then(r => r.json()),
+        fetch(url_Titik).then(r => r.json()),
+        fetch(url_Kecamatan).then(r => r.json()),
+    ]);
 
     console.log(_KabDIYData);
     console.log(_TitikKejadianData);
@@ -91,6 +96,11 @@ map.on('load', async () => {
     map.addSource('kabdiy', {
         type: 'geojson',
         data: _KabDIYData,
+    });
+
+    map.addSource('kecamatan', {
+        type: 'geojson',
+        data: _KecamatanData,
     });
 
     map.addSource('kejadian', {
@@ -129,7 +139,14 @@ map.on('load', async () => {
         type: 'circle',
         layout: { visibility: 'visible' },
         paint: {
-            'circle-color': '#ff0000',
+            'circle-color': [
+                'match', ['get', 'Kejadian'],
+                'Banjir', '#3b82f6',
+                'Tanah Longsor', '#f97316',
+                'Cuaca Ekstrem', '#8b5cf6',
+                'Kebakaran', '#ef4444',
+                '#94a3b8'
+            ],
             'circle-radius': 6,
             'circle-stroke-width': 1.5,
             'circle-stroke-color': '#ffffff',
@@ -202,7 +219,7 @@ map.on('load', async () => {
         source: 'kejadian-cluster',
         filter: ['has', 'point_count'],
         layout: {
-            visibility: 'none',                             
+            visibility: 'none',
             'text-field': ['to-string', ['get', 'point_count']],
             'text-size': 12,
         },
@@ -238,9 +255,9 @@ map.on('load', async () => {
 document.addEventListener('DOMContentLoaded', () => {
 
     // ── TOGGLE PANEL TAMPILAN ──
-    const btnLayer    = document.getElementById('btnLayer');
-    const panelLayer  = document.getElementById('panelLayer');
-    const arrowLayer  = document.getElementById('arrowLayer');
+    const btnLayer = document.getElementById('btnLayer');
+    const panelLayer = document.getElementById('panelLayer');
+    const arrowLayer = document.getElementById('arrowLayer');
     let openLayer = false;
 
     if (btnLayer && panelLayer) {
@@ -260,9 +277,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ── TOGGLE PANEL ANALITIK ──
-    const btnAnalitik    = document.getElementById('btnAnalitik');
+    const btnAnalitik = document.getElementById('btnAnalitik');
     const panelAnalytics = document.getElementById('panelAnalytics');
-    const arrowAnalitik  = document.getElementById('arrowAnalitik');
+    const arrowAnalitik = document.getElementById('arrowAnalitik');
     let openAnalitik = false;
 
     if (btnAnalitik && panelAnalytics) {
@@ -291,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function closePanelAnalitik() {
         const p = document.getElementById('panelAnalytics');
         const a = document.getElementById('arrowAnalitik');
-        if (p) { p.classList.add('opacity-0','translate-x-5','pointer-events-none'); p.classList.remove('opacity-100','translate-x-0'); }
+        if (p) { p.classList.add('opacity-0', 'translate-x-5', 'pointer-events-none'); p.classList.remove('opacity-100', 'translate-x-0'); }
         if (a) a.classList.remove('rotate-90');
         openAnalitik = false;
         panelAnalitikTerbuka = false;
@@ -301,15 +318,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ── ZOOM ──
-    const btnZoomIn  = document.getElementById('btnZoomIn');
+    const btnZoomIn = document.getElementById('btnZoomIn');
     const btnZoomOut = document.getElementById('btnZoomOut');
-    if (btnZoomIn)  btnZoomIn.addEventListener('click',  () => map.zoomIn({ duration: 300 }));
+    if (btnZoomIn) btnZoomIn.addEventListener('click', () => map.zoomIn({ duration: 300 }));
     if (btnZoomOut) btnZoomOut.addEventListener('click', () => map.zoomOut({ duration: 300 }));
 
 });
 
 // FILTER — semua state filter disimpan agar bisa dikombinasikan
-const activeFilters = { bulan: null, bencana: null };
+const activeFilters = { bulan: null, bencana: null, kabupaten: null };
 
 function applyKejadianFilter() {
     const conditions = Object.values(activeFilters).filter(Boolean);
@@ -334,13 +351,28 @@ window.filterBencana = (value) => {
 
 window.filterKabupaten = (value) => {
     if (value === 'all') {
+        // Reset filter polygon kabupaten
         map.setFilter('kabdiy-layer', null);
+        // Reset filter titik kejadian
+        activeFilters.kabupaten = null;
+        applyKejadianFilter();
         map.flyTo({ center: DEFAULT_VIEW.center, zoom: DEFAULT_VIEW.zoom, duration: 800 });
         return;
     }
 
+    // Filter polygon kabupaten
     map.setFilter('kabdiy-layer', ['==', ['get', 'WADMKK'], value]);
 
+    // Filter titik kejadian: cocokkan field Kabupaten di data titik
+    // Coba berbagai kemungkinan nama field dan nilai (inkl. variasi penulisan)
+    const variants = getNamaVariants(value);
+    activeFilters.kabupaten = [
+        'any',
+        ...variants.map(v => ['==', ['upcase', ['get', 'Kabupaten']], v])
+    ];
+    applyKejadianFilter();
+
+    // Zoom ke bounds kabupaten terpilih
     const source = map.getSource('kabdiy');
     const data = source._data;
     if (!data?.features) return;
@@ -390,9 +422,10 @@ window.toggleLayerCluster = () => {
 
 // FUNGSI: TAMBAH SOURCE (dipakai ulang saat ganti basemap)
 function addAllSources() {
-    const tryAdd = (fn) => { try { fn(); } catch(e) { console.warn('addSource skip:', e.message); } };
+    const tryAdd = (fn) => { try { fn(); } catch (e) { console.warn('addSource skip:', e.message); } };
 
     tryAdd(() => map.addSource('kabdiy', { type: 'geojson', data: _KabDIYData }));
+    tryAdd(() => map.addSource('kecamatan', { type: 'geojson', data: _KecamatanData }));
     tryAdd(() => map.addSource('kejadian', { type: 'geojson', data: _TitikKejadianData }));
     tryAdd(() => map.addSource('kejadian-cluster', {
         type: 'geojson',
@@ -406,7 +439,7 @@ function addAllSources() {
 // FUNGSI: TAMBAH LAYER (dipakai ulang saat ganti basemap)
 function addAllLayers(savedVis = {}) {
     const vis = (id, def = 'visible') => savedVis[id] ?? def;
-    const tryAdd = (fn) => { try { fn(); } catch(e) { console.warn('addLayer skip:', e.message); } };
+    const tryAdd = (fn) => { try { fn(); } catch (e) { console.warn('addLayer skip:', e.message); } };
 
     tryAdd(() => map.addLayer({
         id: 'kabdiy-layer', source: 'kabdiy', type: 'fill',
@@ -422,8 +455,18 @@ function addAllLayers(savedVis = {}) {
         id: 'kejadian-layer', source: 'kejadian', type: 'circle',
         layout: { visibility: vis('kejadian-layer') },
         paint: {
-            'circle-color': '#ff0000', 'circle-radius': 6,
-            'circle-stroke-width': 1.5, 'circle-stroke-color': '#ffffff', 'circle-opacity': 1
+            'circle-color': [
+                'match', ['get', 'Kejadian'],
+                'Banjir', '#3b82f6',
+                'Tanah Longsor', '#f97316',
+                'Cuaca Ekstrem', '#8b5cf6',
+                'Kebakaran', '#ef4444',
+                '#94a3b8'
+            ],
+            'circle-radius': 6,
+            'circle-stroke-width': 1.5,
+            'circle-stroke-color': '#ffffff',
+            'circle-opacity': 1
         }
     }));
     tryAdd(() => map.addLayer({
@@ -474,8 +517,8 @@ function addAllLayers(savedVis = {}) {
 // Fungsi ganti basemap
 window.gantiBasemap = (value) => {
     let styleUrl;
-    if (value === 'light')       styleUrl = basemapLight;
-    else if (value === 'dark')   styleUrl = basemapDark;
+    if (value === 'light') styleUrl = basemapLight;
+    else if (value === 'dark') styleUrl = basemapDark;
     else if (value === 'street') styleUrl = basemapStreet;
     if (!styleUrl) return;
 
@@ -484,12 +527,12 @@ window.gantiBasemap = (value) => {
         try { return map.getLayoutProperty(id, 'visibility') ?? def; } catch { return def; }
     };
     const savedVis = {
-        'kejadian-layer':             getVis('kejadian-layer'),
-        'kabdiy-layer':               getVis('kabdiy-layer'),
-        'kejadian-heatmap':           getVis('kejadian-heatmap', 'none'),
-        'kejadian-cluster-outer':     getVis('kejadian-cluster-outer', 'none'),
-        'kejadian-cluster-layer':     getVis('kejadian-cluster-layer', 'none'),
-        'kejadian-cluster-count':     getVis('kejadian-cluster-count', 'none'),
+        'kejadian-layer': getVis('kejadian-layer'),
+        'kabdiy-layer': getVis('kabdiy-layer'),
+        'kejadian-heatmap': getVis('kejadian-heatmap', 'none'),
+        'kejadian-cluster-outer': getVis('kejadian-cluster-outer', 'none'),
+        'kejadian-cluster-layer': getVis('kejadian-cluster-layer', 'none'),
+        'kejadian-cluster-count': getVis('kejadian-cluster-count', 'none'),
         'unclustered-kejadian-layer': getVis('unclustered-kejadian-layer', 'none'),
     };
 
@@ -515,22 +558,22 @@ function registerEventListeners() {
     // POPUP TITIK KEJADIAN
     map.on('click', 'kejadian-layer', (e) => {
         const p = e.features[0].properties;
-        const namaKejadian    = p.Kejadian              || 'Kejadian';
-        const namaKab         = p.Kabupaten || p.WADMKK || '-';
-        const namaKec         = p.Kecamatan             || '-';
-        const tanggalKejadian = p['Tanggal Kejadian']   || '-';
-        const lat = p.Latitude  != null ? parseFloat(p.Latitude).toFixed(6)  : e.lngLat.lat.toFixed(6);
+        const namaKejadian = p.Kejadian || 'Kejadian';
+        const namaKab = p.Kabupaten || p.WADMKK || '-';
+        const namaKec = p.Kecamatan || '-';
+        const tanggalKejadian = p['Tanggal Kejadian'] || '-';
+        const lat = p.Latitude != null ? parseFloat(p.Latitude).toFixed(6) : e.lngLat.lat.toFixed(6);
         const lng = p.Longitude != null ? parseFloat(p.Longitude).toFixed(6) : e.lngLat.lng.toFixed(6);
- 
+
         // Warna header sesuai legenda jenis bencana
         const warnaBencana = {
-            'Banjir':        '#3b82f6',
+            'Banjir': '#3b82f6',
             'Tanah Longsor': '#f97316',
             'Cuaca Ekstrem': '#8b5cf6',
-            'Kebakaran':     '#ef4444',
+            'Kebakaran': '#ef4444',
         };
         const headerColor = warnaBencana[namaKejadian] || '#64748b';
- 
+
         popup.setLngLat(e.lngLat).setHTML(`
             <div style="font-family:'Inter',sans-serif; border-radius:12px; overflow:hidden; min-width:240px; box-shadow:0 4px 16px rgba(0,0,0,0.15);">
                 <div style="background:${headerColor}; padding:10px 14px;">
@@ -650,15 +693,15 @@ window.setPaintOpacityAdmin = (value) => map.setPaintProperty('kabdiy-layer', 'f
 
 // ZOOM IN DAN ZOOM OUT
 document.addEventListener('DOMContentLoaded', () => {
-    const btnZoomIn  = document.getElementById('btnZoomIn');
+    const btnZoomIn = document.getElementById('btnZoomIn');
     const btnZoomOut = document.getElementById('btnZoomOut');
- 
+
     if (btnZoomIn) {
         btnZoomIn.addEventListener('click', () => {
             map.zoomIn({ duration: 300 });
         });
     }
- 
+
     if (btnZoomOut) {
         btnZoomOut.addEventListener('click', () => {
             map.zoomOut({ duration: 300 });
@@ -667,10 +710,10 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 const NAMA_KAB_MAP = {
-    'GUNUNGKIDUL':     ['GUNUNGKIDUL', 'GUNUNG KIDUL'],
-    'BANTUL':          ['BANTUL'],
-    'SLEMAN':          ['SLEMAN'],
-    'KULON PROGO':     ['KULON PROGO', 'KULONPROGO'],
+    'GUNUNGKIDUL': ['GUNUNGKIDUL', 'GUNUNG KIDUL'],
+    'BANTUL': ['BANTUL'],
+    'SLEMAN': ['SLEMAN'],
+    'KULON PROGO': ['KULON PROGO', 'KULONPROGO'],
     'KOTA YOGYAKARTA': ['KOTA YOGYAKARTA', 'YOGYAKARTA'],
 };
 
@@ -686,33 +729,31 @@ function getNamaVariants(filterKab) {
 // FUNGSI ANALITIK
 function updateAnalytics(filterKab) {
     const content = document.getElementById('analyticsContent');
-    const canvas  = document.getElementById('chartKejadian');
-    const header  = document.getElementById('analyticsHeader');
-    if (!content || !_TitikKejadianData) return;
- 
-    const features = _TitikKejadianData.features || [];
-    const source   = filterKab
-        ? (() => {
-            const variants = getNamaVariants(filterKab);
-            return features.filter(f =>
-                variants.includes((f.properties?.Kabupaten || '').toUpperCase())
-            );
-          })()
-        : features;
+    const canvas = document.getElementById('chartKejadian');
+    const header = document.getElementById('analyticsHeader');
+    if (!content || !_KecamatanData) return;
 
+    const kabFeatures = _KecamatanData.features || [];
+    const JENIS = ['TANAH LONGSOR', 'CUACA EKSTREM', 'BANJIR', 'KEBAKARAN'];
+    const WARNA_FIELD = {
+        'TANAH LONGSOR': '#f97316',
+        'CUACA EKSTREM': '#8b5cf6',
+        'BANJIR': '#3b82f6',
+        'KEBAKARAN': '#ef4444',
+    };
+    const toTitle = s => s.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+
+    // ── Update header ──
     const label = filterKab
         ? filterKab.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
         : 'Seluruh DIY';
-
-    // Update header dengan nama aktif + tombol reset
     if (header) {
         header.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <p style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#94a3b8;margin:0;">
-                    ${filterKab ? '📍 ' + label : '🗺️ Seluruh DIY'}
+                    ${filterKab ? label : 'Seluruh DIY'}
                 </p>
-                ${filterKab ? `
-                <button onclick="resetAnalitik()"
+                ${filterKab ? `<button onclick="resetAnalitik()"
                     style="font-size:10px;color:#3b82f6;font-weight:600;background:#eff6ff;border:1px solid #bfdbfe;
                     border-radius:6px;padding:2px 8px;cursor:pointer;white-space:nowrap;">
                     Semua DIY
@@ -720,63 +761,128 @@ function updateAnalytics(filterKab) {
             </div>
         `;
     }
- 
-    if (!source.length) {
-        content.innerHTML = '<p style="font-size:12px;color:#94a3b8;text-align:center;padding:16px 0;">Tidak ada data</p>';
-        if (canvas) canvas.style.display = 'none';
-        return;
+
+    let chartLabels, chartValues, chartColors, totalKejadian, summaryRows;
+
+    if (!filterKab) {
+        // ── MODE SELURUH DIY: per kabupaten ──
+        const KAB_LIST = ['BANTUL', 'SLEMAN', 'GUNUNGKIDUL', 'KULON PROGO', 'KOTA YOGYAKARTA'];
+        const kabTotals = {};
+        KAB_LIST.forEach(k => kabTotals[k] = 0);
+
+        kabFeatures.forEach(f => {
+            const p = f.properties;
+            // Normalisasi: cocokkan ke KAB_LIST yang uppercase
+            const kabRaw = (p.KABUPATEN || p.Kabupaten || '').toUpperCase()
+                .replace('KOTA YOGYAKARTA', 'KOTA YOGYAKARTA')
+                .replace('YOGYAKARTA', 'KOTA YOGYAKARTA'); // alias
+            const matched = KAB_LIST.find(k => kabRaw.includes(k) || k.includes(kabRaw));
+            if (matched) {
+                JENIS.forEach(j => { kabTotals[matched] += parseInt(p[j]) || 0; });
+            }
+        });
+
+        // Menghitung ringkasan per jenis bencana seluruh DIY
+        const jenisTotals = {};
+        JENIS.forEach(j => jenisTotals[j] = 0);
+        kabFeatures.forEach(f => {
+            const p = f.properties;
+            JENIS.forEach(j => { jenisTotals[j] += parseInt(p[j]) || 0; });
+        });
+        totalKejadian = Object.values(jenisTotals).reduce((a, b) => a + b, 0);
+
+        summaryRows = JENIS.map(j => ({
+            nama: toTitle(j), jumlah: jenisTotals[j], warna: WARNA_FIELD[j]
+        }));
+
+        chartLabels = Object.keys(kabTotals).map(toTitle);
+        chartValues = Object.values(kabTotals);
+        chartColors = ['#3b82f6', '#10b981', '#f97316', '#8b5cf6', '#ef4444'];
+
+    } else {
+        // ── MODE PER KABUPATEN: per kecamatan ──
+        const variants = getNamaVariants(filterKab);
+        const filtered = kabFeatures.filter(f => {
+            const kab = (f.properties?.KABUPATEN || f.properties?.Kabupaten || '').toUpperCase();
+            return variants.some(v => kab.includes(v) || v.includes(kab));
+        });
+
+        if (!filtered.length) {
+            content.innerHTML = '<p style="font-size:12px;color:#94a3b8;text-align:center;padding:16px 0;">Tidak ada data kecamatan</p>';
+            if (canvas) canvas.style.display = 'none';
+            return;
+        }
+
+        // Hitung total per jenis bencana di kabupaten
+        const jenisTotals = {};
+        JENIS.forEach(j => jenisTotals[j] = 0);
+        filtered.forEach(f => {
+            JENIS.forEach(j => { jenisTotals[j] += parseInt(f.properties[j]) || 0; });
+        });
+        totalKejadian = Object.values(jenisTotals).reduce((a, b) => a + b, 0);
+
+        summaryRows = JENIS.map(j => ({
+            nama: toTitle(j), jumlah: jenisTotals[j], warna: WARNA_FIELD[j]
+        }));
+
+        // Chart: total kejadian per kecamatan
+        const kecData = filtered.map(f => {
+            const p = f.properties;
+            const total = JENIS.reduce((s, j) => s + (parseInt(p[j]) || 0), 0);
+            return { nama: toTitle(p.KECAMATAN || '?'), total };
+        }).sort((a, b) => b.total - a.total);
+
+        chartLabels = kecData.map(d => d.nama);
+        chartValues = kecData.map(d => d.total);
+        chartColors = kecData.map((_, i) => {
+            const palette = ['#3b82f6', '#10b981', '#f97316', '#8b5cf6', '#ef4444', '#06b6d4', '#84cc16', '#f43f5e'];
+            return palette[i % palette.length];
+        });
     }
- 
-    // Hitung per jenis bencana
-    const counts = {};
-    source.forEach(f => {
-        const jenis = f.properties?.Kejadian || 'Lainnya';
-        counts[jenis] = (counts[jenis] || 0) + 1;
-    });
- 
-    // Render ringkasan + progress bar
+
+    // ── Render ringkasan per jenis bencana ──
     content.innerHTML = `
         <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 12px;
             display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <span style="font-size:11px;font-weight:600;color:#2563eb;">${label}</span>
-            <span style="font-size:13px;font-weight:700;color:#1d4ed8;">${source.length} kejadian</span>
+            <span style="font-size:11px;font-weight:600;color:#2563eb;">
+                ${filterKab ? label : 'Seluruh DIY'}
+            </span>
+            <span style="font-size:13px;font-weight:700;color:#1d4ed8;">${totalKejadian} kejadian</span>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
-            ${Object.entries(counts).map(([k, v]) => `
+            ${summaryRows.map(r => `
                 <div>
                     <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;">
-                        <span style="color:#475569;">${k}</span>
-                        <span style="font-weight:600;color:#1e293b;">${v}</span>
+                        <span style="color:#475569;">${r.nama}</span>
+                        <span style="font-weight:600;color:#1e293b;">${r.jumlah}</span>
                     </div>
                     <div style="width:100%;background:#f1f5f9;border-radius:99px;height:6px;">
-                        <div style="height:6px;border-radius:99px;width:${Math.round(v/source.length*100)}%;
-                            background:${WARNA_BENCANA[k]||'#94a3b8'};"></div>
+                        <div style="height:6px;border-radius:99px;
+                            width:${totalKejadian ? Math.round(r.jumlah / totalKejadian * 100) : 0}%;
+                            background:${r.warna};"></div>
                     </div>
                 </div>
             `).join('')}
         </div>
+        <p style="font-size:10px;color:#94a3b8;margin:10px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">
+            ${filterKab ? 'Per Kecamatan' : 'Per Kabupaten'}
+        </p>
     `;
- 
-    // Horizontal Bar Chart
+
+    // ── Chart ──
     if (canvas) {
         canvas.style.display = 'block';
-        canvas.style.marginTop = '12px';
- 
         if (chartInstance) chartInstance.destroy();
- 
-        const labels = Object.keys(counts);
-        const values = Object.values(counts);
-        const colors = labels.map(k => WARNA_BENCANA[k] || '#94a3b8');
- 
+
         chartInstance = new Chart(canvas, {
             type: 'bar',
             data: {
-                labels: labels,
+                labels: chartLabels,
                 datasets: [{
                     label: 'Jumlah Kejadian',
-                    data: values,
-                    backgroundColor: colors.map(c => c + '33'),
-                    borderColor: colors,
+                    data: chartValues,
+                    backgroundColor: chartColors.map(c => c + '33'),
+                    borderColor: chartColors,
                     borderWidth: 2,
                     borderRadius: 6,
                     borderSkipped: false,
@@ -787,11 +893,7 @@ function updateAnalytics(filterKab) {
                 responsive: true,
                 plugins: {
                     legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            label: ctx => ` ${ctx.parsed.x} kejadian`,
-                        },
-                    },
+                    tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.x} kejadian` } },
                 },
                 scales: {
                     x: {
@@ -800,15 +902,13 @@ function updateAnalytics(filterKab) {
                         grid: { color: '#f1f5f9' },
                     },
                     y: {
-                        ticks: { font: { size: 11 }, color: '#475569' },
+                        ticks: { font: { size: filterKab ? 10 : 11 }, color: '#475569' },
                         grid: { display: false },
                     },
                 },
             },
         });
- 
-        // Sesuaikan tinggi canvas dengan jumlah bar
-        canvas.height = labels.length * 44 + 20;
+        canvas.height = chartLabels.length * 44 + 20;
     }
 }
 
@@ -817,4 +917,9 @@ window.resetAnalitik = () => {
     selectedKab = null;
     highlightKabupaten(null);
     updateAnalytics(null);
+    // Reset filter titik kejadian jika filter kabupaten aktif dari klik polygon
+    if (activeFilters.kabupaten) {
+        activeFilters.kabupaten = null;
+        applyKejadianFilter();
+    }
 };

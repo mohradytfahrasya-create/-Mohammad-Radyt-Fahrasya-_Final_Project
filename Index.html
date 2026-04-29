@@ -71,7 +71,7 @@
         <div class="flex items-center gap-3">
             <img src="Logo.png" class="h-10">
             <h1 class="font-semibold text-sm text-slate-800 tracking-wide">
-                Siaga Bencana DIY - GeoDisaster
+                Dashboard Monitoring Bencana DIY - GeoDisaster
             </h1>
         </div>
 
@@ -147,9 +147,9 @@
                     <p class="text-xs font-bold uppercase tracking-widest text-blue-500 mb-3">Titik Kejadian</p>
                     <label class="flex justify-between items-center text-xs">Aktif<input onclick="toggleLayerTitik()"
                             type="checkbox" checked></label>
-                    <label class="flex justify-between items-center mt-2 text-xs">Warna<input type="color"
+                    <!-- <label class="flex justify-between items-center mt-2 text-xs">Warna<input type="color"
                             oninput="setPaintKejadian(this.value)" value="#ef4444"
-                            class="w-8 h-5 rounded border border-slate-200 p-0.5"></label>
+                            class="w-8 h-5 rounded border border-slate-200 p-0.5"></label> -->
                     <input type="range" min="0" max="1" step="0.1" value="1" class="w-full mt-2.5"
                         oninput="setPaintOpacityKejadian(parseFloat(this.value))">
                 </div>
@@ -198,7 +198,7 @@
                 </select>
             </div>
 
-            <div class="space-y-1">
+            <div class="space-y-1 mb-2">
                 <label class="block text-[10px] font-semibold uppercase tracking-widest text-slate-400 px-1">
                     Pilih Bulan
                 </label>
@@ -258,7 +258,6 @@
             <!-- Hint klik peta -->
             <div style="margin-top:12px;padding:8px 10px;background:#f8fafc;border:1px dashed #cbd5e1;
                 border-radius:8px;display:flex;align-items:center;gap:6px;">
-                <span style="font-size:16px;">🗺️</span>
                 <p style="font-size:10px;color:#94a3b8;margin:0;line-height:1.4;">
                     Klik wilayah di peta untuk melihat statistik per kabupaten
                 </p>
@@ -276,22 +275,17 @@
         px-4 py-3.5 z-10
         shadow-[0_4px_16px_rgba(0,0,0,0.2)]">
 
-        <h3 class="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-2.5">Legenda</h3>
+        <h3 class="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5">Legenda</h3>
 
-        <div class="space-y-2 text-sm text-slate-600">
+        <div class="space-y-1 text-sm text-slate-600">
             <!-- Batas Administrasi -->
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2">
                 <div class="w-5 h-3 rounded-sm bg-blue-500/30 border border-blue-500 flex-shrink-0"></div>
                 Batas Kabupaten
             </div>
-            <!-- Titik Kejadian -->
-            <div class="flex items-center gap-2.5">
-                <div class="w-2.5 h-2.5 bg-red-500 rounded-full flex-shrink-0 ring-1 ring-white ring-offset-1"></div>
-                Titik Kejadian
-            </div>
         </div>
 
-        <div class="mt-3 pt-2.5 border-t border-slate-100">
+        <div class="mt-2 pt-2.5 border-t border-slate-100">
             <p class="text-[10px] text-slate-400 uppercase tracking-widest mb-1.5">Jenis Bencana</p>
             <div class="space-y-1.5 text-xs text-slate-500">
                 <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></div>Banjir</div>
